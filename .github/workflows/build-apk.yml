@@ -1,0 +1,92 @@
+name: Build APK
+on: workflow_dispatch
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: |
+          npm init -y
+          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
+          mkdir www && cp index.html www/
+          npx cap init "Sharp Eyes" io.github.sharpeyesdiff.game --web-dir=www
+          npx cap add android
+          cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sharp-eyes-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sharp Eyes: Find Differences</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fff4f7;--ink:#3b1431;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#241020;--ink:#ffeaf4;color-scheme:dark}}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 16px system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding:10px;text-align:center}
+h1{margin:0;font-size:1.6rem}
+p{margin:6px 0;min-height:1.4em}
+.pic{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(4,1fr);aspect-ratio:5/3.6;border-radius:14px;overflow:hidden;margin-bottom:8px}
+.pic button{position:relative;border:3px solid transparent;border-radius:50%;background:none;padding:0;cursor:pointer;font-size:clamp(20px,7vw,30px);line-height:1}
+.pic button.no::after{content:"❌";position:absolute;inset:0;display:grid;place-items:center;font-size:24px}
+.pic button.ok{border-color:#fff;background:#ffffff55}
+.pic button.hint{border-color:#ffd000;border-style:dashed}
+.b{font:inherit;border:0;border-radius:12px;padding:10px 16px;background:#e8246f;color:#fff;cursor:pointer;margin:0 4px}
+</style>
+</head>
+<body>
+<main>
+<h1>Sharp Eyes</h1>
+<p id="info"></p>
+<div class="pic" id="a"></div>
+<div class="pic" id="c"></div>
+<p id="msg"></p>
+<button class="b" id="hint">Hint (+10 sec)</button><button class="b" id="next" hidden></button>
+</main>
+<script>
+const W=[
+["Gaon","#9ed67a","🐄 🌳 🏡 🐓 🌾 🚜 🐐 🌻 🪁 🐕"],
+["Mandi","#ffcf7a","🍎 🥕 🍅 🍌 🥭 🧅 🌽 🍇 🍆 🛺"],
+["Samundar","#6cc7e8","🐠 🐙 🦀 🐬 🐚 ⛵ 🐳 🦈 🐢 🪸"],
+["Antariksh","#4a3f8f","🚀 🪐 ⭐ 👽 🛸 🌙 ☄️ 🌍 🛰️ 🌟"]];
+const $=id=>document.getElementById(id),pick=a=>a[Math.random()*a.length|0];
+let n=0,sec,timer,diff,found,cells,lives;
+function load(){
+ const [name,bg,s]=W[n],set=s.split(' ');
+ const base=Array.from({length:20},()=>pick(set));
+ diff=[...Array(20).keys()].sort(()=>Math.random()-.5).slice(0,5);found=new Set();sec=0;lives=3;
+ cells=[[],[]];
+ ['a','c'].forEach((id,p)=>{const box=$(id);box.innerHTML='';box.style.background=bg;
+  base.forEach((e,i)=>{const b=document.createElement('button'),k=diff.indexOf(i);b.textContent=e;
+   if(p&&k>=0){if(k<3)b.textContent=pick(set.filter(x=>x!==e));else if(k===3)b.textContent='';else b.style.fontSize='clamp(12px,4vw,17px)'}
+   b.onclick=()=>tap(i);box.append(b);cells[p].push(b)})});
+ $('msg').textContent='Dono pictures mein 5 farq dhoondho';$('next').hidden=true;$('hint').hidden=false;
+ clearInterval(timer);timer=setInterval(()=>{sec++;show()},1000);show();
+}
+function show(){$('info').textContent=`${W[n][0]} (${n+1}/${W.length}) | Mile ${found.size}/5 | ${'❤️'.repeat(lives)||'💔'} | ${sec} sec`}
+function tap(i){
+ if(!lives||found.size===5||found.has(i)||cells[0][i].classList.contains('no'))return;
+ if(!diff.includes(i)){lives--;cells.forEach(c=>c[i].classList.add('no'));$('msg').textContent=`Galat! ${lives} chance bache`;show();
+  if(!lives){clearInterval(timer);$('hint').hidden=true;$('msg').textContent='Game over! 3 chance khatam';$('next').textContent='Phir koshish karo';$('next').hidden=false}
+  return}
+ found.add(i);cells.forEach(c=>c[i].className='ok');$('msg').textContent='Sahi pakde! ✅';show();
+ if(found.size===5){clearInterval(timer);$('hint').hidden=true;
+  $('msg').textContent=`Shabaash! ${sec} sec mein poora 🎉`;
+  $('next').textContent=n<W.length-1?'Agla level':'Phir se khelo';$('next').hidden=false}
+}
+$('hint').onclick=()=>{const i=diff.find(x=>!found.has(x));if(i!==undefined){cells.forEach(c=>c[i].classList.add('hint'));sec+=10;show()}};
+$('next').onclick=()=>{if(lives)n=(n+1)%W.length;load()};
+load();
+</script>
+</body>
+</html>
